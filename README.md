@@ -1,17 +1,44 @@
-# Job manager
+# Job manager for DeepSeek Harness
 
-Open **Job manager** (**后台任务**) in the DeepSeek Harness left sidebar. It shows the active jobs in the current Desktop Host. Pick **Session** or **None** under **Group by** and choose a sort order. A session name opens its conversation, including local subagent conversations when their address is available. Expand a job for its full label, ID, start time, status, and retained output. Long commands and output scroll in code blocks. Each **Copy** button copies the full contents of its block.
+Job manager (后台任务) adds a left-sidebar panel to [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness). It shows active and recently finished jobs across the current Desktop Host and lets you jump to the conversation that owns a job. The panel supports English and Simplified Chinese.
 
-Use **Search jobs** to filter both sections by job ID, session name, session ID, or command text. For subagent jobs, either the owning session or the top-level conversation can match.
+## Install
 
-The active list includes jobs that are running or stopping. **Recently finished** shows up to ten completed, stopped, or failed jobs, even if they ran too briefly to appear in the active list. It starts with recent records still held by DSH and adds jobs that finish while the panel is open. **Group by** applies to both lists. Subagent jobs appear under the top-level conversation and keep a link to their owning subagent session. **Sort by** orders the active list, and recently finished jobs are shown newest finish first within each group or in the flat list.
+Use DSH Desktop. The plugin was developed against DSH Desktop `0.2.2-rc.5` on Windows.
 
-A foreground command can appear while PowerShell is waiting on a registered job. Scheduled reminders and ordinary model turns use their own DSH surfaces. An unowned job has no conversation link.
+1. Clone this repository, or download and extract a copy.
+2. In DSH Desktop, open **Plugins → Add plugin** and select the directory containing `package.json`.
+3. Open **Job manager** from the left sidebar. If the entry has yet to appear, reload the Desktop window.
 
-Hold **Ctrl** while the panel is open to pause the roster, elapsed times, and expanded output. Release it to catch up to the latest view. Losing window focus also resumes updates.
+DSH links a local installation to the directory you selected. To uninstall, remove **Job manager** from **Plugins**.
 
-The roster is read only and available to the Host owner. The panel releases its roster subscription and clock on navigation away. Expanded output uses the built-in non-consuming job observer and closes with the details or the panel.
+## Use
 
-## Install locally
+| To | Do this |
+| --- | --- |
+| Find a job | Use **Search jobs** to filter both lists by job ID, session name, session ID, or command text. Search is case-insensitive. For subagent jobs, the owning session and the top-level conversation are both searchable. |
+| Group or sort jobs | Choose **Session** or **None** under **Group by**. Session groups include nested subagent jobs under their top-level conversation. **Sort by** orders active jobs by start time or job kind. Recently finished jobs stay newest finish first within each group or across the flat list. |
+| Open a conversation | Click a session name. A subagent row links to its own session, and the group header opens the top-level conversation. |
+| Read or copy command and output | Expand a job to see its details and any retained output. Long text scrolls within its code block. **Copy** copies the full contents of that block. |
+| Hold the list still | Hold **Ctrl** to freeze the roster, elapsed times, and expanded output while you interact. Release it to catch up. Switching away from the window also resumes updates. |
 
-In DSH Desktop 0.2.2-rc.5, select this directory via **Plugins → Add plugin**. Reload the Desktop view if its sidebar is already open and the new entry has not appeared. The profile links this directory, so keep it at its installed location. Remove the bundle via **Plugins** to uninstall it.
+## Job scope and live updates
+
+- **Active jobs** shows running and stopping jobs in the Host's job registry. A foreground PowerShell command can appear while DSH is waiting on its registered job.
+- **Recently finished** shows up to ten completed, stopped, or failed jobs. It starts with records still held by DSH and includes jobs that finish while the panel is open, even those that finish between live updates.
+- The roster is read-only and available to the Host owner. The panel closes its roster subscription and stops its elapsed-time clock on navigation away. It observes job output only while the relevant details are open.
+
+## Develop
+
+Install the source directory directly as a DSH bundle. The runtime uses the services and React supplied by DSH.
+
+| File | Role |
+| --- | --- |
+| [`index.js`](index.js) | Host plugin that follows DSH job lifecycle events and exposes an owner-only roster stream. |
+| [`client.js`](client.js) | Client plugin that registers the sidebar entry, panel, and controls. |
+| [`cordis.patch.yml`](cordis.patch.yml) | DSH Loader entry for the bundle. |
+| [`locale/`](locale/) | English and Simplified Chinese metadata for DSH Plugin Manager. |
+
+## License
+
+[MIT](LICENSE)
