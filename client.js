@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
       title: 'Job manager', active: 'Active jobs', lastKnown: 'Last known count', groupBy: 'Group by', session: 'Session',
       ungrouped: 'None', sortBy: 'Sort by', newest: 'Newest first', oldest: 'Oldest first', kind: 'Job kind',
       running: 'Running', stopping: 'Stopping', completed: 'Completed', failedJob: 'Failed', killed: 'Stopped',
-      unowned: 'Unowned', unavailable: 'Session unavailable', recent: 'Recently finished', finishedAt: 'Finished',
+      unowned: 'Unowned', subagent: 'Subagent', unavailable: 'Session unavailable', recent: 'Recently finished', finishedAt: 'Finished',
       outcome: 'Outcome', details: 'Details', hideDetails: 'Hide details', jobId: 'Job ID', sessionId: 'Session ID',
       startedAt: 'Started', output: 'Live output', retainedOutput: 'Retained output',
       outputConnecting: 'Connecting to output…', noOutput: 'No output yet.',
@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
       title: '后台任务', active: '运行中的任务', lastKnown: '上次收到的任务数', groupBy: '分组', session: '会话',
       ungrouped: '不分组', sortBy: '排序', newest: '最新开始', oldest: '最早开始', kind: '任务类型',
       running: '运行中', stopping: '正在停止', completed: '已完成', failedJob: '失败', killed: '已停止',
-      unowned: '无所属会话', unavailable: '会话不可用', recent: '近期结束', finishedAt: '结束时间',
+      unowned: '无所属会话', subagent: '子代理', unavailable: '会话不可用', recent: '近期结束', finishedAt: '结束时间',
       outcome: '结果', details: '详情', hideDetails: '收起详情', jobId: '任务 ID', sessionId: '会话 ID',
       startedAt: '开始时间', output: '实时输出', retainedOutput: '保留的输出',
       outputConnecting: '正在连接输出…', noOutput: '暂无输出。',
@@ -172,7 +172,7 @@ window.__ModuleLoader__.load({
 
     function filterJobs(rows, searchTerm) {
       if (searchTerm === '') return rows
-      return rows.filter(job => [job.id, job.owner?.title, job.owner?.id, job.label]
+      return rows.filter(({ id, label, owner, groupOwner }) => [id, label, owner?.title, owner?.id, groupOwner?.title, groupOwner?.id]
         .some(text => text?.toLowerCase().includes(searchTerm)))
     }
 
@@ -181,8 +181,9 @@ window.__ModuleLoader__.load({
       if (groupBy === 'ungrouped') return [{ owner: null, rows }]
       const groups = new Map()
       for (const job of rows) {
-        const id = job.owner?.id ?? null
-        if (!groups.has(id)) groups.set(id, { owner: job.owner, rows: [] })
+        const owner = job.groupOwner ?? job.owner
+        const id = owner?.id ?? null
+        if (!groups.has(id)) groups.set(id, { owner, rows: [] })
         groups.get(id).rows.push(job)
       }
       return [...groups.values()]
@@ -196,7 +197,8 @@ window.__ModuleLoader__.load({
 
     function SessionLink({ owner, onOpen, t }) {
       if (owner === null) return t('unowned')
-      const label = owner.title || owner.id
+      const name = owner.title || owner.id
+      const label = owner.address?.kind === 'subagent' ? `${t('subagent')} · ${name}` : name
       if (owner.address === null) return `${label} · ${t('unavailable')}`
       return h('button', { type: 'button', className: 'dsh-jm-link', title: owner.id, onClick: () => onOpen(owner) }, label)
     }
@@ -458,7 +460,7 @@ window.__ModuleLoader__.load({
         h('section', { className: 'dsh-jm-group', key: group.owner?.id ?? 'unowned' },
           grouped && h('h2', { className: 'dsh-jm-group-title' }, h(SessionLink, { owner: group.owner, onOpen, t })),
           h('ul', { className: 'dsh-jm-list' }, group.rows.map(job => h(JobRow, {
-            key: job.id, job, showSession: !grouped, now, jobs, heldOutput, t, onOpen, finished,
+            key: job.id, job, showSession: !grouped || group.owner?.id !== job.owner?.id, now, jobs, heldOutput, t, onOpen, finished,
             expanded: expanded === job.id,
             onToggle: () => setExpanded(value => value === job.id ? null : job.id),
           })))))

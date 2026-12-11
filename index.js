@@ -89,9 +89,9 @@ function seedJobs(jobs, agents, active, recent) {
   }
 }
 
-function describeOwner(id, sessions, projections) {
+function describeSession(id, sessions, projections) {
   const session = sessions.get(id)
-  if (!session) return { id, title: null, address: null }
+  if (!session) return undefined
 
   const { origin, parentSession } = session.header
   const isChild = origin === 'subagent'
@@ -109,21 +109,39 @@ function describeOwner(id, sessions, projections) {
   return { id, title: title ?? identity?.label ?? null, address }
 }
 
-function snapshotRows(active, recent, owners, jobs, sessions, projections) {
-  owners.clear()
-  const toRow = job => {
-    let owner = null
-    if (job.owner !== undefined) {
-      owner = owners.get(job.owner)
-      if (!owner) {
-        owner = describeOwner(job.owner, sessions, projections)
-        owners.set(job.owner, owner)
-      }
-    }
-    const { id, kind, label, status, startedAt, progress } = job
-    return { id, kind, label, owner, status, startedAt, ...(progress === undefined ? {} : { progress }) }
+function groupSession(owner, readSession, findRoot) {
+  if (owner === null || typeof owner.address === 'string') return owner
+  const rootId = findRoot(owner.id)
+  if (rootId !== undefined) return readSession(rootId)
+
+  const seen = new Set([owner.id])
+  let current = owner
+  while (current.address?.kind === 'subagent') {
+    const parentId = current.address.parentSessionId
+    if (seen.has(parentId)) return owner
+    seen.add(parentId)
+    current = readSession(parentId)
   }
-  return {
+  return current
+}
+
+function snapshotRows(active, recent, jobs, readSession, findRoot, pruneSessions) {
+  const seen = new Map()
+  const read = id => {
+    if (!seen.has(id)) seen.set(id, readSession(id))
+    return seen.get(id)
+  }
+  const toRow = job => {
+    const owner = job.owner === undefined ? null : read(job.owner)
+    const group = groupSession(owner, read, findRoot)
+    const { id, kind, label, status, startedAt, progress } = job
+    return {
+      id, kind, label, owner, status, startedAt,
+      ...(group !== owner ? { groupOwner: group } : {}),
+      ...(progress === undefined ? {} : { progress }),
+    }
+  }
+  const snapshot = {
     rows: Array.from(active.values(), toRow),
     recent: recent.map(entry => {
       const { job, finishedAt } = entry
@@ -144,14 +162,45 @@ function snapshotRows(active, recent, owners, jobs, sessions, projections) {
       }
     }),
   }
+  pruneSessions(seen)
+  return snapshot
 }
 
 async function* observeJobs(ctx, signal) {
   if (signal.aborted) return
   const { jobs, agents, sessions, sessionProjections } = ctx
+  const subagents = ctx.get('subagents')
   const active = new Map()
   const recent = []
   const owners = new Map()
+  const roots = new Map()
+  const findRoot = id => {
+    if (roots.has(id)) return roots.get(id)
+    const agent = subagents && agents.get(id)
+    if (!agent) return undefined
+    try {
+      // The runtime knows the root even if an intermediate creator is cold.
+      const rootId = subagents.rootOf(agent).id
+      roots.set(id, rootId)
+      return rootId
+    } catch (error) {
+      if (error?.code !== 'UNAUTHORIZED' && error?.code !== 'CONTINUATION_UNAVAILABLE') throw error
+      return undefined
+    }
+  }
+  const readSession = id => {
+    const session = describeSession(id, sessions, sessionProjections) ?? owners.get(id)
+      ?? { id, title: null, address: null }
+    owners.set(id, session)
+    return session
+  }
+  const pruneSessions = seen => {
+    for (const id of owners.keys()) {
+      if (seen.has(id)) continue
+      owners.delete(id)
+      roots.delete(id)
+    }
+  }
   const disposers = []
   let timer
   let wake
@@ -185,6 +234,11 @@ async function* observeJobs(ctx, signal) {
         if (removedActive || hadOutput) schedule()
         return
       }
+      // A short-lived child can leave the session store before the next frame.
+      if (job.owner !== undefined && (event.type === 'registered' || event.type === 'settled')
+        && !roots.has(job.owner)) {
+        groupSession(readSession(job.owner), readSession, findRoot)
+      }
       if (event.type === 'settled') {
         // Record settlement before the frame flush, even if removal follows immediately.
         const removedActive = active.delete(job.id)
@@ -209,7 +263,7 @@ async function* observeJobs(ctx, signal) {
       }
       if (signal.aborted) break
       ready = false
-      yield snapshotRows(active, recent, owners, jobs, sessions, sessionProjections)
+      yield snapshotRows(active, recent, jobs, readSession, findRoot, pruneSessions)
     }
   } finally {
     signal.removeEventListener('abort', close)
