@@ -355,6 +355,7 @@ window.__ModuleLoader__.load({
       const [roster, setRoster] = useState(emptyRoster)
       const { rows, recent } = roster
       const [recentOpen, setRecentOpen] = useState(true)
+      const [searchRecentOpen, setSearchRecentOpen] = useState(true)
       const [phase, setPhase] = useState('loading')
       const [attempt, setAttempt] = useState(0)
       const [navigationError, setNavigationError] = useState(null)
@@ -363,6 +364,7 @@ window.__ModuleLoader__.load({
       const [sortBy, setSortBy] = useState(preferences.sortBy)
       const [query, setQuery] = useState('')
       const searchTerm = query.trim().toLowerCase()
+      const showRecent = searchTerm ? searchRecentOpen : recentOpen
       const [now, setNow] = useState(Date.now)
       const [heldOutput, setHeldOutput] = useState(null)
       const paused = heldOutput !== null
@@ -468,7 +470,7 @@ window.__ModuleLoader__.load({
               `${t(phase === 'live' ? 'active' : 'lastKnown')} · ${searchTerm ? `${visibleRows.length}/${rows.length}` : rows.length}`)),
           h(SearchField, { query, t, onChange: value => {
             setQuery(value)
-            if (value.trim()) setRecentOpen(true)
+            if (value.trim()) setSearchRecentOpen(true)
           } }),
           h('div', { className: 'dsh-jm-toolbar' },
             h(SelectFilter, { label: 'groupBy', value: groupBy, options: ['session', 'ungrouped'], t, onChange: value => {
@@ -491,13 +493,18 @@ window.__ModuleLoader__.load({
           phase === 'live' && (searchTerm ? visibleRows.length + visibleRecent.length === 0 : !hasJobs)
             && h('p', { className: 'dsh-jm-empty', role: 'status' }, t(searchTerm ? 'noMatches' : 'empty')),
           h('div', { ref: list },
-            renderGroups(activeGroups),
+            activeGroups.length > 0 && h('section', { 'aria-label': t('active') }, renderGroups(activeGroups)),
             visibleRecent.length > 0 && (!searchTerm || visibleRows.length > 0) && h('hr', { className: 'dsh-jm-section-divider' }),
-            visibleRecent.length > 0 && h('details', { className: 'dsh-jm-recent', open: recentOpen,
-              onToggle: event => setRecentOpen(event.currentTarget.open),
-            },
-              h('summary', { ref: recentSummary }, `${t('recent')} · ${visibleRecent.length}`),
-              recentOpen && renderGroups(recentGroups, true)))))
+            visibleRecent.length > 0 && h('section', { 'aria-label': t('recent') },
+              h('details', { className: 'dsh-jm-recent', open: showRecent,
+                onToggle: event => {
+                  const open = event.currentTarget.open
+                  if (searchTerm) setSearchRecentOpen(open)
+                  else setRecentOpen(open)
+                },
+              },
+                h('summary', { ref: recentSummary }, `${t('recent')} · ${visibleRecent.length}`),
+                showRecent && renderGroups(recentGroups, true))))))
     }
 
     function subscribeJobs(remote, jobManager, onRoster, onPhase) {
