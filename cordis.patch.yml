@@ -1,0 +1,3 @@
+- insert:
+    - id: job-manager
+      name: dsh-job-manager

@@ -1,0 +1,11 @@
+# Job manager
+
+Open **Job manager** (**后台任务**) in the DeepSeek Harness left sidebar. It shows the active jobs in the current Desktop Host. Pick **Session** or **None** under **Group by** and choose a sort order. A session name opens its conversation, including local subagent conversations when their address is available. Expand a job for its full label, ID, start time, status, and retained output.
+
+The list includes jobs that are running or stopping. A foreground command can appear while PowerShell is waiting on a registered job. Scheduled reminders and ordinary model turns use their own DSH surfaces. An unowned job has no conversation link.
+
+The roster is read only and available to the Host owner. The panel releases its roster subscription and clock on navigation away. Expanded output uses the built-in non-consuming job observer and closes with the details or the panel.
+
+## Install locally
+
+In DSH Desktop 0.2.2-rc.5, select this directory via **Plugins → Add plugin**. Reload the Desktop view if its sidebar is already open and the new entry has not appeared. The profile links this directory, so keep it at its installed location. Remove the bundle via **Plugins** to uninstall it.
