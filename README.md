@@ -6,6 +6,8 @@ The active list includes jobs that are running or stopping. **Recently finished*
 
 A foreground command can appear while PowerShell is waiting on a registered job. Scheduled reminders and ordinary model turns use their own DSH surfaces. An unowned job has no conversation link.
 
+Hold **Ctrl** while the panel is open to pause the roster, elapsed times, and expanded output. Release it to catch up to the latest view. Losing window focus also resumes updates.
+
 The roster is read only and available to the Host owner. The panel releases its roster subscription and clock on navigation away. Expanded output uses the built-in non-consuming job observer and closes with the details or the panel.
 
 ## Install locally

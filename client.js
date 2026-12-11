@@ -1,7 +1,7 @@
 window.__ModuleLoader__.load({
   id: 'dsh-job-manager',
   factory(require) {
-    const { createElement: h, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } = require('react')
+    const { createElement: h, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } = require('react')
     const panelId = 'job-manager'
     const locale = 'dsh-job-manager'
     const en = {
@@ -16,6 +16,7 @@ window.__ModuleLoader__.load({
       outputError: 'Live output is unavailable.', empty: 'No active jobs.', loading: 'Connecting to the job registry…',
       reconnecting: 'Reconnecting. Showing the last received jobs.', failed: 'Could not load live jobs.',
       retry: 'Retry', navigationFailed: 'Could not open this session',
+      pauseHint: 'Hold Ctrl to pause updates', paused: 'Updates paused. Release Ctrl to resume.',
     }
     const zh = {
       title: '后台任务', active: '运行中的任务', lastKnown: '上次收到的任务数', groupBy: '分组', session: '会话',
@@ -29,6 +30,7 @@ window.__ModuleLoader__.load({
       outputError: '无法查看实时输出。', empty: '暂无运行中的任务。', loading: '正在连接任务注册表…',
       reconnecting: '正在重新连接，当前显示上次收到的任务。', failed: '无法加载运行中的任务。',
       retry: '重试', navigationFailed: '无法打开此会话',
+      pauseHint: '按住 Ctrl 暂停更新', paused: '更新已暂停，松开 Ctrl 后继续。',
     }
 
     const css = `
@@ -42,6 +44,9 @@ window.__ModuleLoader__.load({
       .dsh-jm-count { border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; padding: 0 8px;
         color: var(--dsw-alias-label-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
       .dsh-jm-toolbar { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-bottom: 22px; }
+      .dsh-jm-pause-hint { display: grid; align-self: center; margin-inline-start: auto; color: var(--dsw-alias-label-secondary); }
+      .dsh-jm-pause-hint > span { grid-area: 1 / 1; }
+      .dsh-jm-pause-hint .dsh-jm-invisible { visibility: hidden; }
       .dsh-jm-filter { display: inline-flex; align-items: center; gap: 8px; color: var(--dsw-alias-label-secondary); }
       .dsh-jm-select, .dsh-jm-button { min-height: 30px; padding: 3px 9px; border-radius: 8px;
         border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base);
@@ -163,16 +168,30 @@ window.__ModuleLoader__.load({
           options.map(option => h('option', { key: option, value: option }, t(option)))))
     }
 
-    function Output({ job, jobs, finished, t }) {
+    function watchControlKey(view, onChange) {
+      const lifetime = new AbortController()
+      const options = { capture: true, passive: true, signal: lifetime.signal }
+      const update = event => onChange(event.ctrlKey)
+      const resume = () => onChange(false)
+      view.addEventListener('keydown', update, options)
+      view.addEventListener('keyup', update, options)
+      view.addEventListener('pointerdown', update, options)
+      view.addEventListener('blur', resume, { signal: lifetime.signal })
+      view.document.addEventListener('visibilitychange', () => {
+        if (view.document.hidden) resume()
+      }, { signal: lifetime.signal })
+      return () => lifetime.abort()
+    }
+
+    function Output({ job, jobs, finished, heldOutput, t }) {
       const ownerId = job.owner?.id
       const title = t(finished ? 'retainedOutput' : 'output')
       const output = useRef(null)
       const [following, setFollowing] = useState(true)
       useEffect(() => jobs.observe(ownerId, job.id), [jobs, ownerId, job.id])
-      const observed = useSyncExternalStore(
-        listener => jobs.state.subscribe(listener),
-        () => jobs.state.getSnapshot().observed[job.id],
-      )
+      const subscribeOutput = useCallback(listener => jobs.state.subscribe(listener), [jobs])
+      const observed = useSyncExternalStore(subscribeOutput,
+        () => (heldOutput ?? jobs.state.getSnapshot().observed)[job.id])
       const text = observed?.text
       useLayoutEffect(() => {
         if (following && output.current) output.current.scrollTop = output.current.scrollHeight
@@ -194,7 +213,7 @@ window.__ModuleLoader__.load({
           : !text && h('p', { className: 'dsh-jm-note', role: 'status' }, t(observed === undefined ? 'outputConnecting' : 'noOutput')))
     }
 
-    function JobDetails({ id, job, jobs, finished, t }) {
+    function JobDetails({ id, job, jobs, finished, heldOutput, t }) {
       const start = new Date(job.startedAt)
       const end = Number.isFinite(job.finishedAt) ? new Date(job.finishedAt) : null
       return h('div', { id, className: 'dsh-jm-details' },
@@ -205,10 +224,10 @@ window.__ModuleLoader__.load({
           end && h('dt', null, t('finishedAt')), end && h('dd', null, h('time', { dateTime: end.toISOString() }, end.toLocaleString())),
           job.detail && h('dt', null, t('outcome')), job.detail && h('dd', null, job.detail)),
         job.label && h('pre', { className: 'dsh-jm-block' }, job.label),
-        (!finished || job.outputAvailable) && h(Output, { job, jobs, finished, t }))
+        (!finished || job.outputAvailable) && h(Output, { job, jobs, finished, heldOutput, t }))
     }
 
-    function JobRow({ job, showSession, now, expanded, onToggle, onOpen, jobs, t, finished = false }) {
+    function JobRow({ job, showSession, now, expanded, onToggle, onOpen, jobs, heldOutput, t, finished = false }) {
       const detailsId = useId()
       const titleId = `${detailsId}-title`
       const actionId = `${detailsId}-action`
@@ -231,7 +250,7 @@ window.__ModuleLoader__.load({
               extra && h('span', { className: 'dsh-jm-progress' }, extra)),
             h('span', { id: actionId, className: 'dsh-jm-action' }, t(expanded ? 'hideDetails' : 'details'))),
           showSession && h('span', { className: 'dsh-jm-row-session' }, h(SessionLink, { owner: job.owner, onOpen, t }))),
-        expanded && h(JobDetails, { id: detailsId, job, jobs, finished, t }))
+        expanded && h(JobDetails, { id: detailsId, job, jobs, finished, heldOutput, t }))
     }
 
     function JobManager({ usePanelInfo, ...props }) {
@@ -239,7 +258,7 @@ window.__ModuleLoader__.load({
       return selected ? h(ActiveJobManager, props) : null
     }
 
-    function ActiveJobManager({ t, jobs, subscribe, openSession, preferences }) {
+    function ActiveJobManager({ t, jobs, subscribe, openSession, preferences, observeControl }) {
       const [roster, setRoster] = useState(emptyRoster)
       const { rows, recent } = roster
       const [recentOpen, setRecentOpen] = useState(true)
@@ -250,15 +269,20 @@ window.__ModuleLoader__.load({
       const [groupBy, setGroupBy] = useState(preferences.groupBy)
       const [sortBy, setSortBy] = useState(preferences.sortBy)
       const [now, setNow] = useState(Date.now)
+      const [heldOutput, setHeldOutput] = useState(null)
+      const paused = heldOutput !== null
+      const holding = useRef(false)
+      const pendingRoster = useRef(null)
+      const pendingPhase = useRef(null)
       const heading = useRef(null)
       const list = useRef(null)
       const recentSummary = useRef(null)
       const focusBeforeUpdate = useRef(null)
       const hasJobs = rows.length > 0
-      const ticking = phase === 'live' && hasJobs
+      const ticking = !paused && phase === 'live' && hasJobs
       const groups = useMemo(() => organize(rows, groupBy, sortBy), [rows, groupBy, sortBy])
 
-      useEffect(() => subscribe(next => {
+      const publishRoster = useCallback(next => {
         const focused = list.current?.ownerDocument.activeElement
         focusBeforeUpdate.current = list.current?.contains(focused)
           ? { element: focused, jobId: focused.closest('[data-dsh-jm-row]')?.dataset.dshJmRow }
@@ -266,8 +290,33 @@ window.__ModuleLoader__.load({
         setRoster(next)
         setExpanded(id => next.rows.some(job => job.id === id) || next.recent.some(job => job.id === id) ? id : null)
         setNow(Date.now())
-        setPhase('live')
-      }, setPhase), [subscribe, attempt])
+      }, [])
+
+      useLayoutEffect(() => observeControl(held => {
+        if (holding.current === held) return
+        holding.current = held
+        setHeldOutput(held ? jobs.state.getSnapshot().observed : null)
+        if (held) return
+
+        if (pendingRoster.current !== null) publishRoster(pendingRoster.current)
+        if (pendingPhase.current !== null) setPhase(pendingPhase.current)
+        pendingRoster.current = null
+        pendingPhase.current = null
+        setNow(Date.now())
+      }), [observeControl, jobs, publishRoster])
+
+      useEffect(() => {
+        const onPhase = next => {
+          if (holding.current) pendingPhase.current = next
+          else setPhase(next)
+        }
+        return subscribe(next => {
+          // The Host sends full snapshots. Catch up in one update when Ctrl is released.
+          if (holding.current) pendingRoster.current = next
+          else publishRoster(next)
+          onPhase('live')
+        }, onPhase)
+      }, [subscribe, attempt, publishRoster])
 
       useLayoutEffect(() => {
         const previous = focusBeforeUpdate.current
@@ -283,7 +332,9 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         if (!ticking) return
-        const timer = setInterval(() => setNow(Date.now()), 1000)
+        const timer = setInterval(() => {
+          if (!holding.current) setNow(Date.now())
+        }, 1000)
         return () => clearInterval(timer)
       }, [ticking])
 
@@ -297,7 +348,7 @@ window.__ModuleLoader__.load({
       }
       const grouped = groupBy === 'session'
       const jobList = (entries, finished = false) => h('ul', { className: 'dsh-jm-list' }, entries.map(job => h(JobRow, {
-        key: job.id, job, showSession: finished || !grouped, now, jobs, t, onOpen, finished,
+        key: job.id, job, showSession: finished || !grouped, now, jobs, heldOutput, t, onOpen, finished,
         expanded: expanded === job.id,
         onToggle: () => setExpanded(value => value === job.id ? null : job.id),
       })))
@@ -315,7 +366,10 @@ window.__ModuleLoader__.load({
             h(SelectFilter, { label: 'sortBy', value: sortBy, options: ['newest', 'oldest', 'kind'], t, onChange: value => {
               preferences.sortBy = value
               setSortBy(value)
-            } })),
+            } }),
+            h('span', { className: 'dsh-jm-pause-hint', role: 'status' },
+              h('span', { className: paused ? 'dsh-jm-invisible' : undefined }, t('pauseHint')),
+              h('span', { className: paused ? undefined : 'dsh-jm-invisible' }, t('paused')))),
           navigationError && h('p', { role: 'alert', className: 'dsh-jm-note' }, `${t('navigationFailed')} (${navigationError}).`),
           phase !== 'live' && h('p', { role: 'status', className: 'dsh-jm-note' }, t(phase), ' ',
             phase === 'failed' && h('button', { type: 'button', className: 'dsh-jm-button', onClick: () => {
@@ -401,15 +455,28 @@ window.__ModuleLoader__.load({
           const remote = scoped.remote
           const jobManager = remote.jobManager
           const subscribe = (onRows, onPhase) => subscribeJobs(remote, jobManager, onRows, onPhase)
-          scoped.remoteAccess.whenAccess('jobManager/watch', () => [
-            scoped.slots.inject('main', () => scoped.slots.register({
+          scoped.remoteAccess.whenAccess('jobManager/watch', function* () {
+            // Track the modifier before panel selection so Ctrl-clicking the sidebar can open paused.
+            let controlHeld = false
+            const controlListeners = new Set()
+            const observeControl = listener => {
+              controlListeners.add(listener)
+              listener(controlHeld)
+              return () => { controlListeners.delete(listener) }
+            }
+            yield scoped.effect(() => watchControlKey(window, held => {
+              if (held === controlHeld) return
+              controlHeld = held
+              for (const listener of controlListeners) listener(held)
+            }), 'Job manager Ctrl tracking')
+            yield scoped.slots.inject('main', () => scoped.slots.register({
               name: 'main', key: panelId, locale,
-              inject: () => ({ jobs, openSession, preferences, subscribe }),
-            }, JobManager)),
-            scoped.slots.inject('sidebar.panellist', () => scoped.slots.register({
+              inject: () => ({ jobs, openSession, preferences, subscribe, observeControl }),
+            }, JobManager))
+            yield scoped.slots.inject('sidebar.panellist', () => scoped.slots.register({
               name: 'sidebar.panellist', id: panelId, order: 20, locale, label: () => t('title'),
-            }, SidebarIcon)),
-          ])
+            }, SidebarIcon))
+          })
         })
       },
     }
