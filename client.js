@@ -61,7 +61,7 @@ window.__ModuleLoader__.load({
       .dsh-jm-search > svg { flex: none; }
       .dsh-jm-search input { flex: 1; min-width: 0; min-height: 34px; padding: 0; border: 0;
         background: transparent; color: var(--dsw-alias-label-primary); font: inherit; }
-      .dsh-jm-search input::placeholder { color: var(--dsw-alias-label-caption); }
+      .dsh-jm-search input::placeholder { color: var(--dsw-alias-label-secondary); }
       .dsh-jm-search input:focus { outline: none; }
       .dsh-jm-search input::-webkit-search-cancel-button { display: none; }
       .dsh-jm-search .dsh-jm-quiet-button { width: 28px; padding: 0; margin-inline-end: -6px; }
@@ -255,7 +255,7 @@ window.__ModuleLoader__.load({
               h('path', { d: 'M4 11.5H3.75A1.25 1.25 0 0 1 2.5 10.25v-7A1.25 1.25 0 0 1 3.75 2h6.5', strokeLinecap: 'round' })),
             t(feedback ?? 'copy'))),
           h('span', { className: 'dsh-jm-sr-only', role: 'status' }, feedback && t(feedback))),
-        text ? h('pre', { ref: scrollRef, className: 'dsh-jm-code-scroll', tabIndex: 0, 'aria-label': title, onScroll },
+        text ? h('pre', { ref: scrollRef, className: 'dsh-jm-code-scroll', tabIndex: 0, role: 'region', 'aria-label': title, onScroll },
           h('code', null, text)) : message)
     }
 
