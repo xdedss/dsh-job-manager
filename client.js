@@ -348,8 +348,12 @@ window.__ModuleLoader__.load({
       const actionId = `${detailsId}-action`
       const statusId = `${detailsId}-status`
       const extra = finished ? job.detail : job.progress
+      const sessionOnLeft = job.owner?.address?.kind === 'subagent'
+      const sessionLink = showSession && h('span', { className: 'dsh-jm-row-session' },
+        h(SessionLink, { owner: job.owner, onOpen, t }))
       return h('li', { className: 'dsh-jm-row', 'data-dsh-jm-row': job.id, 'data-collapsed': expanded ? undefined : '' },
         h('div', { className: 'dsh-jm-row-main' },
+          sessionOnLeft && sessionLink,
           h('button', { type: 'button', className: 'dsh-jm-disclosure', 'data-dsh-jm-disclosure': job.id, 'aria-expanded': expanded,
             'aria-controls': expanded ? detailsId : undefined, 'aria-labelledby': `${titleId} ${actionId}`,
             'aria-describedby': statusId, onClick: onToggle },
@@ -367,7 +371,7 @@ window.__ModuleLoader__.load({
               h('span', { id: actionId, className: expanded ? undefined : 'dsh-jm-sr-only' }, t(expanded ? 'hideDetails' : 'details')),
               !expanded && h('svg', { width: 12, height: 12, viewBox: '0 0 12 12', fill: 'none', 'aria-hidden': true },
                 h('path', { d: 'm3 4.5 3 3 3-3', stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round', strokeLinejoin: 'round' })))),
-          showSession && h('span', { className: 'dsh-jm-row-session' }, h(SessionLink, { owner: job.owner, onOpen, t }))),
+          !sessionOnLeft && sessionLink),
         expanded && h(JobDetails, { id: detailsId, job, jobs, finished, heldOutput, t }))
     }
 
