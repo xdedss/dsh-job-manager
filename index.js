@@ -6,6 +6,7 @@ const PROTOCOL = '@deepseek-ai/dsh-typert-protocol'
 const TITLE_KEYS = new Set(['title'])
 const CHILD_KEYS = new Set(['title', 'subagent'])
 const FLUSH_MS = 100
+const RECENT_LIMIT = 10
 
 const watchDescriptor = {
   id: `${PACKAGE}#jobManager/watch`,
@@ -60,12 +61,32 @@ function isActive(job) {
   return job.status === 'running' || job.status === 'stopping'
 }
 
-function seedJobs(jobs, agents, active) {
+function hasRetainedOutput(job) {
+  return job.output?.total > job.output?.earliest
+}
+
+function rememberRecent(recent, job) {
+  const finishedAt = Number.isFinite(job.finishedAt) ? job.finishedAt : null
+  const firstOlder = recent.findIndex(entry => (entry.finishedAt ?? -Infinity) <= (finishedAt ?? -Infinity))
+  const position = firstOlder === -1 ? recent.length : firstOlder
+  if (position >= RECENT_LIMIT) return false
+  if (recent.length === RECENT_LIMIT) recent.pop()
+  recent.splice(position, 0, { job, finishedAt, outputAvailable: hasRetainedOutput(job) })
+  return true
+}
+
+function seedJobs(jobs, agents, active, recent) {
   const add = job => {
     if (isActive(job)) active.set(job.id, job)
+    else rememberRecent(recent, job)
   }
   jobs.list().forEach(add)
-  for (const agent of agents.list()) jobs.list(agent.id).forEach(add)
+  for (const agent of agents.list()) {
+    // Each owner listing also includes the unowned jobs already scanned above.
+    for (const job of jobs.list(agent.id)) {
+      if (job.owner === agent.id) add(job)
+    }
+  }
 }
 
 function describeOwner(id, sessions, projections) {
@@ -88,10 +109,9 @@ function describeOwner(id, sessions, projections) {
   return { id, title: title ?? identity?.label ?? null, address }
 }
 
-function snapshotRows(active, owners, sessions, projections) {
+function snapshotRows(active, recent, owners, jobs, sessions, projections) {
   owners.clear()
-  const rows = []
-  for (const job of active.values()) {
+  const toRow = job => {
     let owner = null
     if (job.owner !== undefined) {
       owner = owners.get(job.owner)
@@ -101,15 +121,36 @@ function snapshotRows(active, owners, sessions, projections) {
       }
     }
     const { id, kind, label, status, startedAt, progress } = job
-    rows.push({ id, kind, label, owner, status, startedAt, ...(progress === undefined ? {} : { progress }) })
+    return { id, kind, label, owner, status, startedAt, ...(progress === undefined ? {} : { progress }) }
   }
-  return { rows }
+  return {
+    rows: Array.from(active.values(), toRow),
+    recent: recent.map(entry => {
+      const { job, finishedAt } = entry
+      if (entry.outputAvailable) {
+        // A model read can trim the settled ring without a registry event.
+        try {
+          entry.outputAvailable = hasRetainedOutput(jobs.get(job.id, job.owner))
+        } catch (error) {
+          if (error?.code !== 'JOB_NOT_FOUND') throw error
+          entry.outputAvailable = false
+        }
+      }
+      return {
+        ...toRow(job),
+        finishedAt,
+        ...(job.detail === undefined ? {} : { detail: job.detail }),
+        outputAvailable: entry.outputAvailable,
+      }
+    }),
+  }
 }
 
 async function* observeJobs(ctx, signal) {
   if (signal.aborted) return
   const { jobs, agents, sessions, sessionProjections } = ctx
   const active = new Map()
+  const recent = []
   const owners = new Map()
   const disposers = []
   let timer
@@ -136,17 +177,30 @@ async function* observeJobs(ctx, signal) {
     disposers.push(jobs.events.subscribe({ owners: 'all' }, event => {
       if (event.type === 'output') return
       const { job } = event
-      if (event.type === 'removed' || !isActive(job)) {
-        if (active.delete(job.id)) schedule()
+      if (event.type === 'removed') {
+        const removedActive = active.delete(job.id)
+        const entry = recent.find(entry => entry.job.id === job.id)
+        const hadOutput = entry?.outputAvailable
+        if (entry) entry.outputAvailable = false
+        if (removedActive || hadOutput) schedule()
         return
       }
-      active.set(job.id, job)
-      schedule()
+      if (event.type === 'settled') {
+        // Record settlement before the frame flush, even if removal follows immediately.
+        const removedActive = active.delete(job.id)
+        const addedRecent = rememberRecent(recent, job)
+        if (removedActive || addedRecent) schedule()
+        return
+      }
+      if (isActive(job)) {
+        active.set(job.id, job)
+        schedule()
+      }
     }))
     disposers.push(sessionProjections.onChanged((session, key) => {
       if (CHILD_KEYS.has(key) && owners.has(session.id)) schedule()
     }))
-    seedJobs(jobs, agents, active)
+    seedJobs(jobs, agents, active, recent)
 
     while (!signal.aborted) {
       if (!ready) {
@@ -155,7 +209,7 @@ async function* observeJobs(ctx, signal) {
       }
       if (signal.aborted) break
       ready = false
-      yield snapshotRows(active, owners, sessions, sessionProjections)
+      yield snapshotRows(active, recent, owners, jobs, sessions, sessionProjections)
     }
   } finally {
     signal.removeEventListener('abort', close)

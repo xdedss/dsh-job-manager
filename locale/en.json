@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Job manager",
-    "description": "Open Job manager from the left sidebar to see live jobs across the Desktop Host, inspect their output, and jump to their sessions. Choose a sort order and group by session or show one list."
+    "description": "Open Job manager from the left sidebar to see active and recently finished jobs across the Desktop Host, inspect their output, and jump to their sessions. Sort active jobs and group them by session or show one list."
   }
 }

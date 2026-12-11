@@ -7,9 +7,11 @@ window.__ModuleLoader__.load({
     const en = {
       title: 'Job manager', active: 'Active jobs', lastKnown: 'Last known count', groupBy: 'Group by', session: 'Session',
       ungrouped: 'None', sortBy: 'Sort by', newest: 'Newest first', oldest: 'Oldest first', kind: 'Job kind',
-      running: 'Running', stopping: 'Stopping', unowned: 'Unowned', unavailable: 'Session unavailable',
-      details: 'Details', hideDetails: 'Hide details', jobId: 'Job ID', sessionId: 'Session ID', startedAt: 'Started',
-      output: 'Live output', outputConnecting: 'Connecting to output…', noOutput: 'No output yet.',
+      running: 'Running', stopping: 'Stopping', completed: 'Completed', failedJob: 'Failed', killed: 'Stopped',
+      unowned: 'Unowned', unavailable: 'Session unavailable', recent: 'Recently finished', finishedAt: 'Finished',
+      outcome: 'Outcome', details: 'Details', hideDetails: 'Hide details', jobId: 'Job ID', sessionId: 'Session ID',
+      startedAt: 'Started', output: 'Live output', retainedOutput: 'Retained output',
+      outputConnecting: 'Connecting to output…', noOutput: 'No output yet.',
       outputGap: 'Earlier output is outside the retained window.', latest: 'Jump to latest',
       outputError: 'Live output is unavailable.', empty: 'No active jobs.', loading: 'Connecting to the job registry…',
       reconnecting: 'Reconnecting. Showing the last received jobs.', failed: 'Could not load live jobs.',
@@ -18,9 +20,11 @@ window.__ModuleLoader__.load({
     const zh = {
       title: '后台任务', active: '运行中的任务', lastKnown: '上次收到的任务数', groupBy: '分组', session: '会话',
       ungrouped: '不分组', sortBy: '排序', newest: '最新开始', oldest: '最早开始', kind: '任务类型',
-      running: '运行中', stopping: '正在停止', unowned: '无所属会话', unavailable: '会话不可用',
-      details: '详情', hideDetails: '收起详情', jobId: '任务 ID', sessionId: '会话 ID', startedAt: '开始时间',
-      output: '实时输出', outputConnecting: '正在连接输出…', noOutput: '暂无输出。',
+      running: '运行中', stopping: '正在停止', completed: '已完成', failedJob: '失败', killed: '已停止',
+      unowned: '无所属会话', unavailable: '会话不可用', recent: '近期结束', finishedAt: '结束时间',
+      outcome: '结果', details: '详情', hideDetails: '收起详情', jobId: '任务 ID', sessionId: '会话 ID',
+      startedAt: '开始时间', output: '实时输出', retainedOutput: '保留的输出',
+      outputConnecting: '正在连接输出…', noOutput: '暂无输出。',
       outputGap: '较早的输出已超出保留范围。', latest: '跳到最新输出',
       outputError: '无法查看实时输出。', empty: '暂无运行中的任务。', loading: '正在连接任务注册表…',
       reconnecting: '正在重新连接，当前显示上次收到的任务。', failed: '无法加载运行中的任务。',
@@ -39,13 +43,42 @@ window.__ModuleLoader__.load({
         color: var(--dsw-alias-label-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
       .dsh-jm-toolbar { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-bottom: 22px; }
       .dsh-jm-filter { display: inline-flex; align-items: center; gap: 8px; color: var(--dsw-alias-label-secondary); }
-      .dsh-jm-filter select, .dsh-jm-button { min-height: 30px; padding: 3px 9px; border-radius: 7px;
+      .dsh-jm-select, .dsh-jm-button { min-height: 30px; padding: 3px 9px; border-radius: 8px;
         border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base);
         color: var(--dsw-alias-label-primary); font: inherit; }
-      .dsh-jm-filter select, .dsh-jm-button, .dsh-jm-link { cursor: pointer; }
-      .dsh-jm-button:hover { background: var(--dsw-alias-interactive-bg-hover); }
-      .dsh-jm :is(button, select):focus-visible { outline: 2px solid var(--dsw-alias-label-primary); outline-offset: 2px; }
+      .dsh-jm-select, .dsh-jm-button, .dsh-jm-link { cursor: pointer; }
+      .dsh-jm-select:is(:hover, :open), .dsh-jm-button:hover { background: var(--dsw-alias-interactive-bg-hover); }
+      .dsh-jm :is(button, select, summary):focus-visible {
+        outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: 2px;
+      }
+      /* Style the native picker itself, which the browser places in the top layer. */
+      @supports (appearance: base-select) and selector(::picker(select)) {
+        .dsh-jm-select, .dsh-jm-select::picker(select) { appearance: base-select; }
+        .dsh-jm-select { gap: 8px; min-inline-size: 132px; }
+        .dsh-jm-select::picker-icon { color: var(--dsw-alias-menu-icon); }
+        .dsh-jm-select:open::picker-icon { rotate: 180deg; }
+        .dsh-jm-select::picker(select) {
+          box-sizing: border-box; min-inline-size: 144px; margin-block: 4px; padding: 4px;
+          border: 0; border-radius: var(--dsw-radius-lg, 12px);
+          background: var(--dsw-specific-menu, var(--dsw-alias-bg-base));
+          backdrop-filter: var(--dsw-menu-backdrop-filter);
+          --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
+          box-shadow: var(--dsw-elevation-prominent);
+          color: var(--dsw-alias-label-primary); font: inherit;
+        }
+        .dsh-jm-select option { display: flex; align-items: center; gap: 6px; min-height: 34px;
+          padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+        .dsh-jm-select option:is(:hover, :focus-visible) { background: var(--dsw-alias-interactive-bg-hover); }
+        .dsh-jm-select option::checkmark { order: 1; margin-inline-start: auto; color: var(--dsw-alias-menu-icon); }
+      }
       .dsh-jm-group { margin-block: 0 22px; }
+      .dsh-jm-recent { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--dsw-alias-border-l1); }
+      .dsh-jm-recent summary { width: fit-content; margin: 0 0 8px; padding: 4px 6px; border-radius: 8px;
+        color: var(--dsw-alias-label-secondary); font-weight: 600; cursor: pointer; }
+      .dsh-jm-recent summary:hover { background: var(--dsw-alias-interactive-bg-hover); }
+      .dsh-jm-dot-completed { color: var(--dsw-alias-state-done-primary); }
+      .dsh-jm-dot-failed { color: var(--dsw-alias-state-error-primary); }
+      .dsh-jm-dot-killed { color: var(--dsw-alias-label-tertiary); }
       .dsh-jm-group-title { margin: 0 0 8px; font-size: 13px; font-weight: 600;
         color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
       .dsh-jm-link { display: inline; max-width: 100%; padding: 0; border: 0; border-radius: 2px;
@@ -84,6 +117,7 @@ window.__ModuleLoader__.load({
     `
 
     const emptyRows = []
+    const emptyRoster = { rows: emptyRows, recent: emptyRows }
     const sortRows = {
       newest: (a, b) => b.startedAt - a.startedAt,
       oldest: (a, b) => a.startedAt - b.startedAt,
@@ -125,12 +159,13 @@ window.__ModuleLoader__.load({
 
     function SelectFilter({ label, value, options, onChange, t }) {
       return h('label', { className: 'dsh-jm-filter' }, t(label),
-        h('select', { value, onChange: event => onChange(event.target.value) },
+        h('select', { className: 'dsh-jm-select', value, onChange: event => onChange(event.target.value) },
           options.map(option => h('option', { key: option, value: option }, t(option)))))
     }
 
-    function Output({ job, jobs, t }) {
+    function Output({ job, jobs, finished, t }) {
       const ownerId = job.owner?.id
+      const title = t(finished ? 'retainedOutput' : 'output')
       const output = useRef(null)
       const [following, setFollowing] = useState(true)
       useEffect(() => jobs.observe(ownerId, job.id), [jobs, ownerId, job.id])
@@ -143,9 +178,9 @@ window.__ModuleLoader__.load({
         if (following && output.current) output.current.scrollTop = output.current.scrollHeight
       }, [following, text])
       return h('div', null,
-        h('h3', null, t('output')),
+        h('h3', null, title),
         observed?.gapBefore && h('p', { className: 'dsh-jm-note' }, t('outputGap')),
-        text && h('pre', { ref: output, className: 'dsh-jm-block dsh-jm-output', tabIndex: 0, 'aria-label': t('output'),
+        text && h('pre', { ref: output, className: 'dsh-jm-block dsh-jm-output', tabIndex: 0, 'aria-label': title,
           onScroll: event => {
             const { scrollHeight, scrollTop, clientHeight } = event.currentTarget
             setFollowing(scrollHeight - scrollTop - clientHeight < 8)
@@ -159,25 +194,29 @@ window.__ModuleLoader__.load({
           : !text && h('p', { className: 'dsh-jm-note', role: 'status' }, t(observed === undefined ? 'outputConnecting' : 'noOutput')))
     }
 
-    function JobDetails({ id, job, jobs, t }) {
+    function JobDetails({ id, job, jobs, finished, t }) {
       const start = new Date(job.startedAt)
+      const end = Number.isFinite(job.finishedAt) ? new Date(job.finishedAt) : null
       return h('div', { id, className: 'dsh-jm-details' },
         h('dl', null,
           h('dt', null, t('jobId')), h('dd', null, h('code', null, job.id)),
           job.owner && h('dt', null, t('sessionId')), job.owner && h('dd', null, h('code', null, job.owner.id)),
-          h('dt', null, t('startedAt')), h('dd', null, h('time', { dateTime: start.toISOString() }, start.toLocaleString()))),
+          h('dt', null, t('startedAt')), h('dd', null, h('time', { dateTime: start.toISOString() }, start.toLocaleString())),
+          end && h('dt', null, t('finishedAt')), end && h('dd', null, h('time', { dateTime: end.toISOString() }, end.toLocaleString())),
+          job.detail && h('dt', null, t('outcome')), job.detail && h('dd', null, job.detail)),
         job.label && h('pre', { className: 'dsh-jm-block' }, job.label),
-        h(Output, { job, jobs, t }))
+        (!finished || job.outputAvailable) && h(Output, { job, jobs, finished, t }))
     }
 
-    function JobRow({ job, showSession, now, expanded, onToggle, onOpen, jobs, t }) {
+    function JobRow({ job, showSession, now, expanded, onToggle, onOpen, jobs, t, finished = false }) {
       const detailsId = useId()
       const titleId = `${detailsId}-title`
       const actionId = `${detailsId}-action`
       const statusId = `${detailsId}-status`
-      return h('li', { className: 'dsh-jm-row' },
+      const extra = finished ? job.detail : job.progress
+      return h('li', { className: 'dsh-jm-row', 'data-dsh-jm-row': job.id },
         h('div', { className: 'dsh-jm-row-main' },
-          h('button', { type: 'button', className: 'dsh-jm-disclosure', 'aria-expanded': expanded,
+          h('button', { type: 'button', className: 'dsh-jm-disclosure', 'data-dsh-jm-disclosure': job.id, 'aria-expanded': expanded,
             'aria-controls': expanded ? detailsId : undefined, 'aria-labelledby': `${titleId} ${actionId}`,
             'aria-describedby': statusId, onClick: onToggle },
             h('span', { className: 'dsh-jm-description' },
@@ -185,12 +224,14 @@ window.__ModuleLoader__.load({
               h('span', { id: statusId, className: 'dsh-jm-meta' },
                 h('span', null, job.kind),
                 h('span', { className: 'dsh-jm-status' },
-                  h('span', { className: `dsh-jm-dot${job.status === 'stopping' ? ' dsh-jm-dot-stopping' : ''}`, 'aria-hidden': true }), t(job.status)),
-                h('span', { className: 'dsh-jm-time' }, elapsed(job.startedAt, now))),
-              job.progress && h('span', { className: 'dsh-jm-progress' }, job.progress)),
+                  h('span', { className: `dsh-jm-dot dsh-jm-dot-${job.status}`, 'aria-hidden': true }),
+                  t(job.status === 'failed' ? 'failedJob' : job.status)),
+                (!finished || Number.isFinite(job.finishedAt)) && h('span', { className: 'dsh-jm-time' },
+                  elapsed(job.startedAt, finished ? job.finishedAt : now))),
+              extra && h('span', { className: 'dsh-jm-progress' }, extra)),
             h('span', { id: actionId, className: 'dsh-jm-action' }, t(expanded ? 'hideDetails' : 'details'))),
           showSession && h('span', { className: 'dsh-jm-row-session' }, h(SessionLink, { owner: job.owner, onOpen, t }))),
-        expanded && h(JobDetails, { id: detailsId, job, jobs, t }))
+        expanded && h(JobDetails, { id: detailsId, job, jobs, finished, t }))
     }
 
     function JobManager({ usePanelInfo, ...props }) {
@@ -199,7 +240,9 @@ window.__ModuleLoader__.load({
     }
 
     function ActiveJobManager({ t, jobs, subscribe, openSession, preferences }) {
-      const [rows, setRows] = useState(emptyRows)
+      const [roster, setRoster] = useState(emptyRoster)
+      const { rows, recent } = roster
+      const [recentOpen, setRecentOpen] = useState(true)
       const [phase, setPhase] = useState('loading')
       const [attempt, setAttempt] = useState(0)
       const [navigationError, setNavigationError] = useState(null)
@@ -209,16 +252,19 @@ window.__ModuleLoader__.load({
       const [now, setNow] = useState(Date.now)
       const heading = useRef(null)
       const list = useRef(null)
+      const recentSummary = useRef(null)
       const focusBeforeUpdate = useRef(null)
       const hasJobs = rows.length > 0
       const ticking = phase === 'live' && hasJobs
       const groups = useMemo(() => organize(rows, groupBy, sortBy), [rows, groupBy, sortBy])
 
-      useEffect(() => subscribe(nextRows => {
+      useEffect(() => subscribe(next => {
         const focused = list.current?.ownerDocument.activeElement
-        focusBeforeUpdate.current = list.current?.contains(focused) ? focused : null
-        setRows(nextRows)
-        setExpanded(id => nextRows.some(job => job.id === id) ? id : null)
+        focusBeforeUpdate.current = list.current?.contains(focused)
+          ? { element: focused, jobId: focused.closest('[data-dsh-jm-row]')?.dataset.dshJmRow }
+          : null
+        setRoster(next)
+        setExpanded(id => next.rows.some(job => job.id === id) || next.recent.some(job => job.id === id) ? id : null)
         setNow(Date.now())
         setPhase('live')
       }, setPhase), [subscribe, attempt])
@@ -226,10 +272,14 @@ window.__ModuleLoader__.load({
       useLayoutEffect(() => {
         const previous = focusBeforeUpdate.current
         focusBeforeUpdate.current = null
-        if (previous && !previous.isConnected && previous.ownerDocument.activeElement === previous.ownerDocument.body) {
-          heading.current?.focus()
-        }
-      }, [rows])
+        if (!previous || previous.element.isConnected) return
+        const doc = previous.element.ownerDocument
+        if (doc.activeElement !== doc.body) return
+        const moved = previous.jobId && list.current?.querySelector(`[data-dsh-jm-disclosure="${CSS.escape(previous.jobId)}"]`)
+        const movedToRecent = recent.some(job => job.id === previous.jobId)
+        const focusTarget = moved || (movedToRecent && recentSummary.current) || heading.current
+        focusTarget?.focus()
+      }, [roster])
 
       useEffect(() => {
         if (!ticking) return
@@ -246,6 +296,11 @@ window.__ModuleLoader__.load({
         }
       }
       const grouped = groupBy === 'session'
+      const jobList = (entries, finished = false) => h('ul', { className: 'dsh-jm-list' }, entries.map(job => h(JobRow, {
+        key: job.id, job, showSession: finished || !grouped, now, jobs, t, onOpen, finished,
+        expanded: expanded === job.id,
+        onToggle: () => setExpanded(value => value === job.id ? null : job.id),
+      })))
       return h('div', { className: 'dsh-jm' },
         h('style', null, css),
         h('div', { className: 'dsh-jm-content' },
@@ -268,16 +323,18 @@ window.__ModuleLoader__.load({
               setAttempt(value => value + 1)
             } }, t('retry'))),
           phase === 'live' && !hasJobs && h('p', { className: 'dsh-jm-empty', role: 'status' }, t('empty')),
-          h('div', { ref: list }, hasJobs && groups.map(group => h('section', { className: 'dsh-jm-group', key: group.owner?.id ?? 'unowned' },
-            grouped && h('h2', { className: 'dsh-jm-group-title' }, h(SessionLink, { owner: group.owner, onOpen, t })),
-            h('ul', { className: 'dsh-jm-list' }, group.rows.map(job => h(JobRow, {
-              key: job.id, job, showSession: !grouped, now, jobs, t, onOpen,
-              expanded: expanded === job.id,
-              onToggle: () => setExpanded(value => value === job.id ? null : job.id),
-            }))))))))
+          h('div', { ref: list },
+            hasJobs && groups.map(group => h('section', { className: 'dsh-jm-group', key: group.owner?.id ?? 'unowned' },
+              grouped && h('h2', { className: 'dsh-jm-group-title' }, h(SessionLink, { owner: group.owner, onOpen, t })),
+              jobList(group.rows))),
+            recent.length > 0 && h('details', { className: 'dsh-jm-recent', open: recentOpen,
+              onToggle: event => setRecentOpen(event.currentTarget.open),
+            },
+            h('summary', { ref: recentSummary }, `${t('recent')} · ${recent.length}`),
+            recentOpen && jobList(recent, true)))))
     }
 
-    function subscribeJobs(remote, jobManager, onRows, onPhase) {
+    function subscribeJobs(remote, jobManager, onRoster, onPhase) {
       let disposed = false
       let received = false
       const stream = remote.$stream({
@@ -303,10 +360,11 @@ window.__ModuleLoader__.load({
         try {
           for await (const item of stream) {
             if (disposed) break
-            if (!Array.isArray(item.value?.rows)) throw new Error('Invalid Job manager roster frame')
+            const { rows, recent = emptyRows } = item.value ?? {}
+            if (!Array.isArray(rows) || !Array.isArray(recent)) throw new Error('Invalid Job manager roster frame')
             item.accept()
             received = true
-            onRows(item.value.rows)
+            onRoster({ rows, recent })
           }
         } catch (error) {
           if (!disposed) {
