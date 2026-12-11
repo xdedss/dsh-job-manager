@@ -1,6 +1,8 @@
 # Job manager
 
-Open **Job manager** (**后台任务**) in the DeepSeek Harness left sidebar. It shows the active jobs in the current Desktop Host. Pick **Session** or **None** under **Group by** and choose a sort order. A session name opens its conversation, including local subagent conversations when their address is available. Expand a job for its full label, ID, start time, status, and retained output.
+Open **Job manager** (**后台任务**) in the DeepSeek Harness left sidebar. It shows the active jobs in the current Desktop Host. Pick **Session** or **None** under **Group by** and choose a sort order. A session name opens its conversation, including local subagent conversations when their address is available. Expand a job for its full label, ID, start time, status, and retained output. Long commands and output scroll in code blocks. Each **Copy** button copies the full contents of its block.
+
+Use **Search jobs** to filter both sections by job ID, session name, session ID, or command text.
 
 The active list includes jobs that are running or stopping. **Recently finished** shows up to ten completed, stopped, or failed jobs, even if they ran too briefly to appear in the active list. It starts with recent records still held by DSH and adds jobs that finish while the panel is open. **Group by** applies to both lists. **Sort by** orders the active list, and recently finished jobs are shown newest finish first within each group or in the flat list.
 

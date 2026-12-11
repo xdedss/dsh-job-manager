@@ -17,6 +17,9 @@ window.__ModuleLoader__.load({
       reconnecting: 'Reconnecting. Showing the last received jobs.', failed: 'Could not load live jobs.',
       retry: 'Retry', navigationFailed: 'Could not open this session',
       pauseHint: 'Hold Ctrl to pause updates', paused: 'Updates paused. Release Ctrl to resume.',
+      search: 'Search jobs', searchHint: 'Search by job ID, session, or command', clearSearch: 'Clear search',
+      noMatches: 'No jobs match your search.', command: 'Command', taskLabel: 'Task', copy: 'Copy',
+      copied: 'Copied', copyFailed: 'Copy failed', copyCommand: 'Copy command', copyTask: 'Copy task', copyOutput: 'Copy output',
     }
     const zh = {
       title: '后台任务', active: '运行中的任务', lastKnown: '上次收到的任务数', groupBy: '分组', session: '会话',
@@ -31,6 +34,9 @@ window.__ModuleLoader__.load({
       reconnecting: '正在重新连接，当前显示上次收到的任务。', failed: '无法加载运行中的任务。',
       retry: '重试', navigationFailed: '无法打开此会话',
       pauseHint: '按住 Ctrl 暂停更新', paused: '更新已暂停，松开 Ctrl 后继续。',
+      search: '搜索任务', searchHint: '按任务 ID、会话或命令搜索', clearSearch: '清除搜索',
+      noMatches: '没有符合搜索条件的任务。', command: '命令', taskLabel: '任务', copy: '复制',
+      copied: '已复制', copyFailed: '复制失败', copyCommand: '复制命令', copyTask: '复制任务', copyOutput: '复制输出',
     }
 
     const css = `
@@ -48,6 +54,18 @@ window.__ModuleLoader__.load({
       .dsh-jm-pause-hint > span { grid-area: 1 / 1; }
       .dsh-jm-pause-hint .dsh-jm-invisible { visibility: hidden; }
       .dsh-jm-filter { display: inline-flex; align-items: center; gap: 8px; color: var(--dsw-alias-label-secondary); }
+      .dsh-jm-search { box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-height: 36px;
+        margin: 0 0 16px; padding: 0 10px; border: 1px solid var(--dsw-alias-border-l3); border-radius: 12px;
+        color: var(--dsw-alias-label-tertiary); }
+      .dsh-jm-search:focus-within { border-color: var(--dsw-alias-state-business-primary); }
+      .dsh-jm-search > svg { flex: none; }
+      .dsh-jm-search input { flex: 1; min-width: 0; min-height: 34px; padding: 0; border: 0;
+        background: transparent; color: var(--dsw-alias-label-primary); font: inherit; }
+      .dsh-jm-search input::placeholder { color: var(--dsw-alias-label-caption); }
+      .dsh-jm-search input:focus { outline: none; }
+      .dsh-jm-search input::-webkit-search-cancel-button { display: none; }
+      .dsh-jm-search .dsh-jm-quiet-button { width: 28px; padding: 0; margin-inline-end: -6px; }
+      @media (pointer: coarse) { .dsh-jm-search input { font-size: 16px; } }
       .dsh-jm-select, .dsh-jm-button { min-height: 30px; padding: 3px 9px; border-radius: 8px;
         border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base);
         color: var(--dsw-alias-label-primary); font: inherit; }
@@ -77,7 +95,7 @@ window.__ModuleLoader__.load({
         .dsh-jm-select option::checkmark { order: 1; margin-inline-start: auto; color: var(--dsw-alias-menu-icon); }
       }
       .dsh-jm-group { margin-block: 0 22px; }
-      .dsh-jm-recent { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--dsw-alias-border-l1); }
+      .dsh-jm-section-divider { margin: 16px 0; border: 0; border-block-start: 1px solid var(--dsw-alias-border-l3); }
       .dsh-jm-recent summary { width: fit-content; margin: 0 0 8px; padding: 4px 6px; border-radius: 8px;
         color: var(--dsw-alias-label-secondary); font-weight: 600; cursor: pointer; }
       .dsh-jm-recent summary:hover { background: var(--dsw-alias-interactive-bg-hover); }
@@ -113,10 +131,26 @@ window.__ModuleLoader__.load({
       .dsh-jm-details dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0 0 12px; }
       .dsh-jm-details dt { color: var(--dsw-alias-label-secondary); }
       .dsh-jm-details dd { margin: 0; overflow-wrap: anywhere; }
-      .dsh-jm-details h3 { margin: 12px 0 6px; font-size: 13px; font-weight: 500; }
-      .dsh-jm-block { margin: 0; padding: 9px 11px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 7px;
-        font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-      .dsh-jm-output { max-height: 250px; overflow: auto; }
+      .dsh-jm-code { margin-block-start: 12px; overflow: hidden; border: 1px solid var(--dsw-alias-border-l2);
+        border-radius: var(--dsw-radius-lg, 12px); background: var(--dsw-alias-markdown-code-block); }
+      .dsh-jm-code-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+        min-height: 32px; gap: 2px 8px; padding: 2px 8px 2px 12px;
+        background: var(--dsw-alias-markdown-code-block-banner); }
+      .dsh-jm-code-bar h3 { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 500; }
+      .dsh-jm-code-actions { display: flex; flex-wrap: wrap; gap: 2px 4px; margin-inline-start: auto; }
+      .dsh-jm-quiet-button { display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+        min-height: 28px; padding: 0 6px; border: 0; border-radius: var(--dsw-radius-sm, 6px);
+        background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer; }
+      .dsh-jm-quiet-button:hover { background: var(--dsw-alias-interactive-bg-hover); }
+      .dsh-jm-code .dsh-jm-quiet-button:focus-visible { outline-offset: -2px; }
+      .dsh-jm-code-scroll { box-sizing: border-box; max-block-size: min(288px, 45vh); overflow: auto;
+        margin: 0; padding: 10px 12px; border-block-start: 1px solid var(--dsw-alias-border-l1);
+        font: var(--dsw-font-markdown-code-block, 12px/1.5 monospace); white-space: pre-wrap; overflow-wrap: anywhere; }
+      .dsh-jm-code-scroll code { font: inherit; }
+      .dsh-jm-code-scroll:focus-visible { outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -2px; }
+      .dsh-jm-code-message { margin: 0; padding: 8px 12px; color: var(--dsw-alias-label-secondary); }
+      .dsh-jm-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden;
+        clip-path: inset(50%); white-space: nowrap; }
       .dsh-jm-note { margin: 8px 0; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
       .dsh-jm-empty { padding: 36px 12px; margin: 0; text-align: center; color: var(--dsw-alias-label-secondary); }
     `
@@ -134,6 +168,12 @@ window.__ModuleLoader__.load({
       const minutes = Math.floor(seconds / 60)
       const tail = `${String(minutes % 60).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
       return minutes < 60 ? tail : `${Math.floor(minutes / 60)}:${tail}`
+    }
+
+    function filterJobs(rows, searchTerm) {
+      if (searchTerm === '') return rows
+      return rows.filter(job => [job.id, job.owner?.title, job.owner?.id, job.label]
+        .some(text => text?.toLowerCase().includes(searchTerm)))
     }
 
     function groupJobs(rows, groupBy) {
@@ -167,6 +207,58 @@ window.__ModuleLoader__.load({
           options.map(option => h('option', { key: option, value: option }, t(option)))))
     }
 
+    function SearchField({ query, onChange, t }) {
+      const input = useRef(null)
+      return h('div', { className: 'dsh-jm-search', role: 'search', 'aria-label': t('search') },
+        h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, 'aria-hidden': true },
+          h('circle', { cx: 7, cy: 7, r: 4 }), h('path', { d: 'm10 10 3 3', strokeLinecap: 'round' })),
+        h('input', { ref: input, type: 'search', value: query, 'aria-label': t('search'),
+          placeholder: t('searchHint'), autoComplete: 'off', spellCheck: false,
+          onChange: event => onChange(event.target.value),
+        }),
+        query && h('button', { type: 'button', className: 'dsh-jm-quiet-button', title: t('clearSearch'),
+          'aria-label': t('clearSearch'), onClick: () => { input.current?.focus(); onChange('') },
+        }, h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', stroke: 'currentColor', strokeWidth: 1.5, 'aria-hidden': true },
+          h('path', { d: 'm4.5 4.5 7 7m0-7-7 7', strokeLinecap: 'round' }))))
+    }
+
+    function CodeBlock({ title, copyLabel, text, message, scrollRef, onScroll, actions, t }) {
+      const [feedback, setFeedback] = useState(null)
+      const copyAttempt = useRef(0)
+      const reset = useRef(null)
+      useEffect(() => () => {
+        copyAttempt.current++
+        clearTimeout(reset.current)
+      }, [])
+
+      async function copy() {
+        const attempt = ++copyAttempt.current
+        clearTimeout(reset.current)
+        let outcome = 'copied'
+        try {
+          await navigator.clipboard.writeText(text)
+        } catch {
+          outcome = 'copyFailed'
+        }
+        if (attempt !== copyAttempt.current) return
+        setFeedback(outcome)
+        reset.current = setTimeout(() => setFeedback(null), 1800)
+      }
+
+      return h('div', { className: 'dsh-jm-code' },
+        h('div', { className: 'dsh-jm-code-bar' }, h('h3', null, title),
+          h('div', { className: 'dsh-jm-code-actions' }, actions,
+            text && h('button', { type: 'button', className: 'dsh-jm-quiet-button',
+              'aria-label': copyLabel, title: copyLabel, onClick: copy,
+            }, h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.25, 'aria-hidden': true },
+              h('rect', { x: 5.5, y: 4.5, width: 7.5, height: 9, rx: 1.25 }),
+              h('path', { d: 'M4 11.5H3.75A1.25 1.25 0 0 1 2.5 10.25v-7A1.25 1.25 0 0 1 3.75 2h6.5', strokeLinecap: 'round' })),
+            t(feedback ?? 'copy'))),
+          h('span', { className: 'dsh-jm-sr-only', role: 'status' }, feedback && t(feedback))),
+        text ? h('pre', { ref: scrollRef, className: 'dsh-jm-code-scroll', tabIndex: 0, 'aria-label': title, onScroll },
+          h('code', null, text)) : message)
+    }
+
     function watchControlKey(view, onChange) {
       const lifetime = new AbortController()
       const options = { capture: true, passive: true, signal: lifetime.signal }
@@ -196,25 +288,25 @@ window.__ModuleLoader__.load({
         if (following && output.current) output.current.scrollTop = output.current.scrollHeight
       }, [following, text])
       return h('div', null,
-        h('h3', null, title),
-        observed?.gapBefore && h('p', { className: 'dsh-jm-note' }, t('outputGap')),
-        text && h('pre', { ref: output, className: 'dsh-jm-block dsh-jm-output', tabIndex: 0, 'aria-label': title,
+        h(CodeBlock, { title, copyLabel: t('copyOutput'), text, t, scrollRef: output,
           onScroll: event => {
             const { scrollHeight, scrollTop, clientHeight } = event.currentTarget
             setFollowing(scrollHeight - scrollTop - clientHeight < 8)
           },
-        }, text),
-        text && !following && h('button', { type: 'button', className: 'dsh-jm-button dsh-jm-note',
-          onClick: () => setFollowing(true),
-        }, t('latest')),
-        observed?.error
-          ? h('p', { className: 'dsh-jm-note', role: 'status', title: observed.error }, t('outputError'))
-          : !text && h('p', { className: 'dsh-jm-note', role: 'status' }, t(observed === undefined ? 'outputConnecting' : 'noOutput')))
+          actions: text && !following && h('button', { type: 'button', className: 'dsh-jm-quiet-button',
+            onClick: () => { output.current?.focus({ preventScroll: true }); setFollowing(true) },
+          }, t('latest')),
+          message: h('p', { className: 'dsh-jm-code-message', role: 'status', title: observed?.error },
+            t(observed?.error ? 'outputError' : observed === undefined ? 'outputConnecting' : 'noOutput')),
+        }),
+        observed?.gapBefore && h('p', { className: 'dsh-jm-note' }, t('outputGap')),
+        text && observed?.error && h('p', { className: 'dsh-jm-note', role: 'status', title: observed.error }, t('outputError')))
     }
 
     function JobDetails({ id, job, jobs, finished, heldOutput, t }) {
       const start = new Date(job.startedAt)
       const end = Number.isFinite(job.finishedAt) ? new Date(job.finishedAt) : null
+      const shell = job.kind === 'pwsh' || job.kind === 'bash'
       return h('div', { id, className: 'dsh-jm-details' },
         h('dl', null,
           h('dt', null, t('jobId')), h('dd', null, h('code', null, job.id)),
@@ -222,7 +314,9 @@ window.__ModuleLoader__.load({
           h('dt', null, t('startedAt')), h('dd', null, h('time', { dateTime: start.toISOString() }, start.toLocaleString())),
           end && h('dt', null, t('finishedAt')), end && h('dd', null, h('time', { dateTime: end.toISOString() }, end.toLocaleString())),
           job.detail && h('dt', null, t('outcome')), job.detail && h('dd', null, job.detail)),
-        job.label && h('pre', { className: 'dsh-jm-block' }, job.label),
+        job.label && h(CodeBlock, { title: t(shell ? 'command' : 'taskLabel'),
+          copyLabel: t(shell ? 'copyCommand' : 'copyTask'), text: job.label, t,
+        }),
         (!finished || job.outputAvailable) && h(Output, { job, jobs, finished, heldOutput, t }))
     }
 
@@ -267,6 +361,8 @@ window.__ModuleLoader__.load({
       const [expanded, setExpanded] = useState(null)
       const [groupBy, setGroupBy] = useState(preferences.groupBy)
       const [sortBy, setSortBy] = useState(preferences.sortBy)
+      const [query, setQuery] = useState('')
+      const searchTerm = query.trim().toLowerCase()
       const [now, setNow] = useState(Date.now)
       const [heldOutput, setHeldOutput] = useState(null)
       const paused = heldOutput !== null
@@ -279,11 +375,13 @@ window.__ModuleLoader__.load({
       const focusBeforeUpdate = useRef(null)
       const hasJobs = rows.length > 0
       const ticking = !paused && phase === 'live' && hasJobs
+      const visibleRows = useMemo(() => filterJobs(rows, searchTerm), [rows, searchTerm])
+      const visibleRecent = useMemo(() => filterJobs(recent, searchTerm), [recent, searchTerm])
       const activeGroups = useMemo(() => {
         const compare = sortRows[sortBy]
-        return groupJobs(rows.slice().sort((a, b) => compare(a, b) || a.id.localeCompare(b.id)), groupBy)
-      }, [rows, groupBy, sortBy])
-      const recentGroups = useMemo(() => groupJobs(recent, groupBy), [recent, groupBy])
+        return groupJobs(visibleRows.slice().sort((a, b) => compare(a, b) || a.id.localeCompare(b.id)), groupBy)
+      }, [visibleRows, groupBy, sortBy])
+      const recentGroups = useMemo(() => groupJobs(visibleRecent, groupBy), [visibleRecent, groupBy])
 
       const publishRoster = useCallback(next => {
         const focused = list.current?.ownerDocument.activeElement
@@ -367,7 +465,11 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dsh-jm-content' },
           h('header', { className: 'dsh-jm-heading' }, h('h1', { ref: heading, tabIndex: -1 }, t('title')),
             (phase === 'live' || hasJobs) && h('span', { className: 'dsh-jm-count' },
-              `${t(phase === 'live' ? 'active' : 'lastKnown')} · ${rows.length}`)),
+              `${t(phase === 'live' ? 'active' : 'lastKnown')} · ${searchTerm ? `${visibleRows.length}/${rows.length}` : rows.length}`)),
+          h(SearchField, { query, t, onChange: value => {
+            setQuery(value)
+            if (value.trim()) setRecentOpen(true)
+          } }),
           h('div', { className: 'dsh-jm-toolbar' },
             h(SelectFilter, { label: 'groupBy', value: groupBy, options: ['session', 'ungrouped'], t, onChange: value => {
               preferences.groupBy = value
@@ -386,13 +488,15 @@ window.__ModuleLoader__.load({
               setPhase(hasJobs ? 'reconnecting' : 'loading')
               setAttempt(value => value + 1)
             } }, t('retry'))),
-          phase === 'live' && !hasJobs && h('p', { className: 'dsh-jm-empty', role: 'status' }, t('empty')),
+          phase === 'live' && (searchTerm ? visibleRows.length + visibleRecent.length === 0 : !hasJobs)
+            && h('p', { className: 'dsh-jm-empty', role: 'status' }, t(searchTerm ? 'noMatches' : 'empty')),
           h('div', { ref: list },
             renderGroups(activeGroups),
-            recent.length > 0 && h('details', { className: 'dsh-jm-recent', open: recentOpen,
+            visibleRecent.length > 0 && (!searchTerm || visibleRows.length > 0) && h('hr', { className: 'dsh-jm-section-divider' }),
+            visibleRecent.length > 0 && h('details', { className: 'dsh-jm-recent', open: recentOpen,
               onToggle: event => setRecentOpen(event.currentTarget.open),
             },
-              h('summary', { ref: recentSummary }, `${t('recent')} · ${recent.length}`),
+              h('summary', { ref: recentSummary }, `${t('recent')} · ${visibleRecent.length}`),
               recentOpen && renderGroups(recentGroups, true)))))
     }
 
