@@ -127,6 +127,24 @@ window.__ModuleLoader__.load({
       .dsh-jm-dot { display: inline-block; align-self: center; width: 6px; height: 6px; border-radius: 100%;
         background: currentColor; }
       .dsh-jm-dot-stopping { background: transparent; border: 1px solid currentColor; }
+      .dsh-jm-row[data-collapsed] { container: dsh-jm-job-row / inline-size; }
+      .dsh-jm-row[data-collapsed] .dsh-jm-row-main { flex-wrap: nowrap; gap: 4px; }
+      .dsh-jm-row[data-collapsed] .dsh-jm-disclosure { flex: 1; min-height: 28px; gap: 6px; padding: 4px 7px;
+        border-radius: var(--dsw-radius-md, 8px); line-height: 17px; }
+      .dsh-jm-row[data-collapsed] .dsh-jm-description { display: flex; align-items: baseline; gap: 6px; }
+      .dsh-jm-row[data-collapsed] .dsh-jm-label { flex: 1 1 12em; display: block; }
+      .dsh-jm-row[data-collapsed] .dsh-jm-meta { flex: none; flex-wrap: nowrap; margin: 0; gap: 6px; white-space: nowrap; }
+      .dsh-jm-row[data-collapsed] .dsh-jm-kind { max-width: 6em; overflow: hidden; text-overflow: ellipsis; }
+      @container dsh-jm-job-row (max-width: 340px) {
+        .dsh-jm-row[data-collapsed] :is(.dsh-jm-kind, .dsh-jm-progress) { display: none; }
+      }
+      .dsh-jm-row[data-collapsed] .dsh-jm-progress { flex: 0 1 auto; max-width: 24%; margin: 0; font-size: 12px; }
+      .dsh-jm-row[data-collapsed] .dsh-jm-row-session { flex: 0 1 auto; max-width: 25%; padding: 0 4px; }
+      .dsh-jm-row[data-collapsed] .dsh-jm-row-session > button { display: block; }
+      .dsh-jm-row[data-collapsed] .dsh-jm-row-session > button:focus-visible { outline-offset: -2px; }
+      .dsh-jm-row[data-collapsed] :is(.dsh-jm-label, .dsh-jm-progress, .dsh-jm-row-session, .dsh-jm-row-session > button) {
+        min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .dsh-jm-row[data-collapsed] .dsh-jm-action { display: flex; flex: none; padding: 0; }
       .dsh-jm-details { margin: 0 14px; padding: 12px 0 14px; border-top: 1px solid var(--dsw-alias-border-l1); }
       .dsh-jm-details dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0 0 12px; }
       .dsh-jm-details dt { color: var(--dsw-alias-label-secondary); }
@@ -200,7 +218,9 @@ window.__ModuleLoader__.load({
       const name = owner.title || owner.id
       const label = owner.address?.kind === 'subagent' ? `${t('subagent')} · ${name}` : name
       if (owner.address === null) return `${label} · ${t('unavailable')}`
-      return h('button', { type: 'button', className: 'dsh-jm-link', title: owner.id, onClick: () => onOpen(owner) }, label)
+      return h('button', { type: 'button', className: 'dsh-jm-link', title: owner.title ? `${label} (${owner.id})` : label,
+        onClick: () => onOpen(owner),
+      }, label)
     }
 
     function SelectFilter({ label, value, options, onChange, t }) {
@@ -328,22 +348,25 @@ window.__ModuleLoader__.load({
       const actionId = `${detailsId}-action`
       const statusId = `${detailsId}-status`
       const extra = finished ? job.detail : job.progress
-      return h('li', { className: 'dsh-jm-row', 'data-dsh-jm-row': job.id },
+      return h('li', { className: 'dsh-jm-row', 'data-dsh-jm-row': job.id, 'data-collapsed': expanded ? undefined : '' },
         h('div', { className: 'dsh-jm-row-main' },
           h('button', { type: 'button', className: 'dsh-jm-disclosure', 'data-dsh-jm-disclosure': job.id, 'aria-expanded': expanded,
             'aria-controls': expanded ? detailsId : undefined, 'aria-labelledby': `${titleId} ${actionId}`,
             'aria-describedby': statusId, onClick: onToggle },
             h('span', { className: 'dsh-jm-description' },
-              h('span', { id: titleId, className: 'dsh-jm-label' }, job.label || job.id),
+              h('span', { id: titleId, className: 'dsh-jm-label', title: expanded ? undefined : job.label }, job.label || job.id),
               h('span', { id: statusId, className: 'dsh-jm-meta' },
-                h('span', null, job.kind),
+                h('span', { className: 'dsh-jm-kind' }, job.kind),
                 h('span', { className: 'dsh-jm-status' },
                   h('span', { className: `dsh-jm-dot dsh-jm-dot-${job.status}`, 'aria-hidden': true }),
                   t(job.status === 'failed' ? 'failedJob' : job.status)),
                 (!finished || Number.isFinite(job.finishedAt)) && h('span', { className: 'dsh-jm-time' },
                   elapsed(job.startedAt, finished ? job.finishedAt : now))),
-              extra && h('span', { className: 'dsh-jm-progress' }, extra)),
-            h('span', { id: actionId, className: 'dsh-jm-action' }, t(expanded ? 'hideDetails' : 'details'))),
+              extra && h('span', { className: 'dsh-jm-progress', title: expanded ? undefined : extra }, extra)),
+            h('span', { className: 'dsh-jm-action' },
+              h('span', { id: actionId, className: expanded ? undefined : 'dsh-jm-sr-only' }, t(expanded ? 'hideDetails' : 'details')),
+              !expanded && h('svg', { width: 12, height: 12, viewBox: '0 0 12 12', fill: 'none', 'aria-hidden': true },
+                h('path', { d: 'm3 4.5 3 3 3-3', stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round', strokeLinejoin: 'round' })))),
           showSession && h('span', { className: 'dsh-jm-row-session' }, h(SessionLink, { owner: job.owner, onOpen, t }))),
         expanded && h(JobDetails, { id: detailsId, job, jobs, finished, heldOutput, t }))
     }
