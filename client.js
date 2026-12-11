@@ -136,12 +136,11 @@ window.__ModuleLoader__.load({
       return minutes < 60 ? tail : `${Math.floor(minutes / 60)}:${tail}`
     }
 
-    function organize(rows, groupBy, sortBy) {
-      const compare = sortRows[sortBy]
-      const sorted = rows.slice().sort((a, b) => compare(a, b) || a.id.localeCompare(b.id))
-      if (groupBy === 'ungrouped') return [{ owner: null, rows: sorted }]
+    function groupJobs(rows, groupBy) {
+      if (rows.length === 0) return []
+      if (groupBy === 'ungrouped') return [{ owner: null, rows }]
       const groups = new Map()
-      for (const job of sorted) {
+      for (const job of rows) {
         const id = job.owner?.id ?? null
         if (!groups.has(id)) groups.set(id, { owner: job.owner, rows: [] })
         groups.get(id).rows.push(job)
@@ -280,12 +279,20 @@ window.__ModuleLoader__.load({
       const focusBeforeUpdate = useRef(null)
       const hasJobs = rows.length > 0
       const ticking = !paused && phase === 'live' && hasJobs
-      const groups = useMemo(() => organize(rows, groupBy, sortBy), [rows, groupBy, sortBy])
+      const activeGroups = useMemo(() => {
+        const compare = sortRows[sortBy]
+        return groupJobs(rows.slice().sort((a, b) => compare(a, b) || a.id.localeCompare(b.id)), groupBy)
+      }, [rows, groupBy, sortBy])
+      const recentGroups = useMemo(() => groupJobs(recent, groupBy), [recent, groupBy])
 
       const publishRoster = useCallback(next => {
         const focused = list.current?.ownerDocument.activeElement
         focusBeforeUpdate.current = list.current?.contains(focused)
-          ? { element: focused, jobId: focused.closest('[data-dsh-jm-row]')?.dataset.dshJmRow }
+          ? {
+            element: focused,
+            jobId: focused.closest('[data-dsh-jm-row]')?.dataset.dshJmRow,
+            inRecent: recentSummary.current?.parentElement.contains(focused),
+          }
           : null
         setRoster(next)
         setExpanded(id => next.rows.some(job => job.id === id) || next.recent.some(job => job.id === id) ? id : null)
@@ -326,7 +333,7 @@ window.__ModuleLoader__.load({
         if (doc.activeElement !== doc.body) return
         const moved = previous.jobId && list.current?.querySelector(`[data-dsh-jm-disclosure="${CSS.escape(previous.jobId)}"]`)
         const movedToRecent = recent.some(job => job.id === previous.jobId)
-        const focusTarget = moved || (movedToRecent && recentSummary.current) || heading.current
+        const focusTarget = moved || ((movedToRecent || previous.inRecent) && recentSummary.current) || heading.current
         focusTarget?.focus()
       }, [roster])
 
@@ -347,11 +354,14 @@ window.__ModuleLoader__.load({
         }
       }
       const grouped = groupBy === 'session'
-      const jobList = (entries, finished = false) => h('ul', { className: 'dsh-jm-list' }, entries.map(job => h(JobRow, {
-        key: job.id, job, showSession: finished || !grouped, now, jobs, heldOutput, t, onOpen, finished,
-        expanded: expanded === job.id,
-        onToggle: () => setExpanded(value => value === job.id ? null : job.id),
-      })))
+      const renderGroups = (groups, finished = false) => groups.map(group =>
+        h('section', { className: 'dsh-jm-group', key: group.owner?.id ?? 'unowned' },
+          grouped && h('h2', { className: 'dsh-jm-group-title' }, h(SessionLink, { owner: group.owner, onOpen, t })),
+          h('ul', { className: 'dsh-jm-list' }, group.rows.map(job => h(JobRow, {
+            key: job.id, job, showSession: !grouped, now, jobs, heldOutput, t, onOpen, finished,
+            expanded: expanded === job.id,
+            onToggle: () => setExpanded(value => value === job.id ? null : job.id),
+          })))))
       return h('div', { className: 'dsh-jm' },
         h('style', null, css),
         h('div', { className: 'dsh-jm-content' },
@@ -378,14 +388,12 @@ window.__ModuleLoader__.load({
             } }, t('retry'))),
           phase === 'live' && !hasJobs && h('p', { className: 'dsh-jm-empty', role: 'status' }, t('empty')),
           h('div', { ref: list },
-            hasJobs && groups.map(group => h('section', { className: 'dsh-jm-group', key: group.owner?.id ?? 'unowned' },
-              grouped && h('h2', { className: 'dsh-jm-group-title' }, h(SessionLink, { owner: group.owner, onOpen, t })),
-              jobList(group.rows))),
+            renderGroups(activeGroups),
             recent.length > 0 && h('details', { className: 'dsh-jm-recent', open: recentOpen,
               onToggle: event => setRecentOpen(event.currentTarget.open),
             },
-            h('summary', { ref: recentSummary }, `${t('recent')} · ${recent.length}`),
-            recentOpen && jobList(recent, true)))))
+              h('summary', { ref: recentSummary }, `${t('recent')} · ${recent.length}`),
+              recentOpen && renderGroups(recentGroups, true)))))
     }
 
     function subscribeJobs(remote, jobManager, onRoster, onPhase) {
