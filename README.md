@@ -4,7 +4,7 @@ Job manager (后台任务) adds a left-sidebar panel to [DeepSeek Harness (DSH)]
 
 ## Install
 
-Supported DSH Desktop versions on Windows are `0.2.2-rc.5` and `0.3.0-rc.1`.
+Supported DSH Desktop versions on Windows are `0.2.2-rc.5`, `0.3.0-rc.1`, and `0.3.0-rc.2`.
 
 1. Clone this repository, or download and extract a copy.
 2. In DSH Desktop, open **Plugins → Add plugin** and select the directory containing `package.json`.
